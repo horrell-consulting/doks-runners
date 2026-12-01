@@ -1,6 +1,7 @@
 ---
-# Auto-merges Dependabot's monthly "tooling" PR (Actions and pre-commit hooks)
-# once required checks pass, when every update is minor or patch.
+# Auto-merges Dependabot's "tooling" (Actions and pre-commit hooks) and
+# "terraform" PRs once required checks pass, when every update is minor or patch.
+# terraform-plan-guard (a required check) blocks any whose plan has changes.
 name: dependabot-automerge
 
 on:
@@ -15,3 +16,5 @@ jobs:
       contents: write  # merge the PR
       pull-requests: write  # enable auto-merge
     uses: chorrell/workflows/.github/workflows/dependabot-automerge.yml@v1
+    with:
+      dependency-group: tooling,terraform
