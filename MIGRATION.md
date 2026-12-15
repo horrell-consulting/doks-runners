@@ -49,7 +49,7 @@ HCP backend, so `terraform init` fails, and the workspace name, which would put 
 
 Re-run the pull request's `opentaco` run. Its state is still empty, so it plans to create everything: 3 to add for
 `cluster` and 6 to add for `arc`. That's expected, and proves every secret works. Don't merge yet. An apply would stop
-at the empty-state check in `scripts/plan-guard.sh`.
+at the empty-state check in `plan-guard.sh`.
 
 ## 4. Import the cluster
 

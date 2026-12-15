@@ -12,14 +12,17 @@ disable_digger_apply_comment: true
 disable_digger_apply_status_check: true
 
 # Both projects run in one job. depends_on makes a PR that changes both roots plan and apply the cluster first; without
-# it OpenTaco runs them in alphabetical order. A project runs only when a file in its directory changes. Credentials come from opentaco.yml's SECRET_ENV, which every step sees.
+# it OpenTaco runs them in alphabetical order. A project runs only when a file in its directory changes, or one that
+# controls its plans and applies (include_patterns). Credentials come from opentaco.yml's SECRET_ENV, which every step sees.
 projects:
   - name: cluster
     dir: terraform/cluster
     workflow: terraform
+    include_patterns: ["digger.yml", "policy/**"]
   - name: arc
     dir: terraform/arc
     workflow: terraform
+    include_patterns: ["digger.yml", "policy/**"]
     depends_on: [cluster]
 
 workflows:
@@ -31,14 +34,15 @@ workflows:
         # Plans don't take the state lock, so a PR or drift plan never makes an apply fail on a held lock.
         - plan:
           extra_args: ["-input=false", "-lock=false"]
-        # The deletion guard, and on Dependabot PRs a no-changes check. A failure fails the plan, so the PR can't merge.
-        - run: '"$GITHUB_WORKSPACE/scripts/plan-guard.sh" "$DIGGER_PLANFILE"'
+        # From chorrell/workflows: the deletion guard (policy/), and on Dependabot PRs a no-changes check. A
+        # failure fails the plan, so the PR can't merge.
+        - run: plan-guard.sh "$DIGGER_PLANFILE"
     apply:
       steps:
         - init:
           extra_args: ["-input=false", "-lockfile=readonly"]
         # The apply after merge plans again from scratch, so check that plan too before applying.
-        - run: '"$GITHUB_WORKSPACE/scripts/plan-guard.sh" --fresh'
+        - run: plan-guard.sh --fresh
         - apply:
           extra_args: ["-input=false", "-lock-timeout=10m"]
     workflow_configuration:
