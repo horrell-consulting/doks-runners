@@ -1,0 +1,41 @@
+# Nightly drift detection with OpenTaco in backendless mode: plans both projects in digger.yml against main and opens
+# a GitHub issue if the cluster or ARC no longer matches the code. Fix drift with a PR (or revert the change
+# made outside Terraform); this workflow never applies anything.
+name: opentaco-drift
+
+on:
+  schedule:
+    - cron: "37 9 * * *"  # 09:37 UTC daily
+  workflow_dispatch:
+
+permissions: {}
+
+# Its own group: sharing opentaco.yml's apply group would let a queued drift run replace a pending apply. Drift plans
+# don't take the state lock (digger.yml), so they can run alongside an apply.
+concurrency:
+  group: opentaco-drift
+  cancel-in-progress: false
+
+jobs:
+  # GitHub disables scheduled workflows in public repositories after 60 days without repository activity, which would
+  # quietly stop drift detection. This daily job keeps it alive between commits.
+  keepalive:
+    permissions:
+      actions: write  # re-enable the scheduled workflows
+    uses: chorrell/workflows/.github/workflows/schedule-keepalive.yml@v1
+
+  # Fails if the project can't be planned, so an expired credential doesn't look like "no drift".
+  drift:
+    permissions:
+      contents: read
+      issues: write  # open the drift issue
+    uses: chorrell/workflows/.github/workflows/opentaco-drift.yml@v1
+    secrets:
+      R2_STATE_ACCESS_KEY_ID: ${{ secrets.R2_STATE_ACCESS_KEY_ID }}
+      R2_STATE_SECRET_ACCESS_KEY: ${{ secrets.R2_STATE_SECRET_ACCESS_KEY }}
+      R2_STATE_ENDPOINT: ${{ secrets.R2_STATE_ENDPOINT }}
+      # toJSON puts the multi-line key on one line; terraform/arc decodes it.
+      SECRET_ENV: |
+        TF_VAR_cluster_digitalocean_token=${{ secrets.CLUSTER_DIGITALOCEAN_TOKEN }}
+        TF_VAR_arc_digitalocean_token=${{ secrets.ARC_DIGITALOCEAN_TOKEN }}
+        TF_VAR_github_app_private_key=${{ toJSON(secrets.ARC_APP_PRIVATE_KEY) }}

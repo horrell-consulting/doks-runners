@@ -1,3 +1,11 @@
+variable "arc_digitalocean_token" {
+  description = "DigitalOcean API token for this root. Only reads the cluster. Scopes are in the README."
+  type        = string
+  sensitive   = true
+  # Kept out of state and plan files.
+  ephemeral = true
+}
+
 variable "cluster_name" {
   description = "Name of the DOKS cluster created by terraform/cluster."
   type        = string
@@ -46,24 +54,30 @@ variable "runner_pools" {
 }
 
 variable "github_app_id" {
-  description = "ID of the GitHub App ARC authenticates with. Not secret. Needed once runners_enabled is set."
+  description = "ID of the GitHub App ARC authenticates with (horrell-consulting-arc). Not secret."
   type        = string
-  default     = null
+  default     = "5836037"
 }
 
 variable "github_app_installation_id" {
-  description = "Installation ID of the GitHub App on the organization. Not secret. Needed once runners_enabled is set."
+  description = "Installation ID of the GitHub App on the organization. Not secret."
   type        = string
-  default     = null
+  default     = "183750005"
 }
 
 variable "github_app_private_key" {
-  description = "PEM private key of the GitHub App. Set by hand as a sensitive variable on the HCP workspace; never in the repo."
+  description = "PEM private key of the GitHub App, plain or JSON-encoded. From the ARC_APP_PRIVATE_KEY secret in CI; never in the repo."
   type        = string
   sensitive   = true
   # Kept out of state and plan files; it only feeds the write-only data_wo.
   ephemeral = true
   default   = null
+
+  # An unset GitHub secret arrives as an empty JSON string, which would otherwise be written to the cluster.
+  validation {
+    condition     = !var.runners_enabled || can(regex("PRIVATE KEY", var.github_app_private_key))
+    error_message = "github_app_private_key must be a PEM private key while runners_enabled is true. Is ARC_APP_PRIVATE_KEY set? Dependabot PRs read only Dependabot secrets."
+  }
 }
 
 variable "github_app_secret_revision" {

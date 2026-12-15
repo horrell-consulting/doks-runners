@@ -7,7 +7,7 @@ locals {
   build_taint    = { key = "doks-runners/runner", value = "true", effect = "NoSchedule" }
 }
 
-# A data source, not "latest", so a patch upgrade by auto_upgrade doesn't show up as drift.
+# The newest patch of the chosen minor version. Only used when the cluster is created; see ignore_changes below.
 data "digitalocean_kubernetes_versions" "this" {
   version_prefix = var.kubernetes_version_prefix
 }
@@ -47,6 +47,12 @@ resource "digitalocean_kubernetes_cluster" "this" {
     node_count = 1
     labels     = { "doks-runners/pool" = "system" }
   }
+
+  # auto_upgrade installs patches in the maintenance window. Without this, every new patch DigitalOcean releases would
+  # show up as drift, and the next merge would upgrade the cluster straight away.
+  lifecycle {
+    ignore_changes = [version]
+  }
 }
 
 resource "digitalocean_kubernetes_node_pool" "build" {
@@ -70,10 +76,4 @@ resource "digitalocean_kubernetes_node_pool" "build" {
     value  = local.build_taint.value
     effect = local.build_taint.effect
   }
-}
-
-# The single c-32 "build" pool became the "large" pool when the general pool was added.
-moved {
-  from = digitalocean_kubernetes_node_pool.build
-  to   = digitalocean_kubernetes_node_pool.build["large"]
 }

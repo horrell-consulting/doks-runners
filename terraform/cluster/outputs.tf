@@ -8,10 +8,7 @@ output "cluster_name" {
   value       = digitalocean_kubernetes_cluster.this.name
 }
 
-output "kubernetes_version" {
-  description = "Kubernetes version slug the cluster was created or last updated with."
-  value       = digitalocean_kubernetes_cluster.this.version
-}
+# No output for the cluster's version: auto-upgrade changes it, and drift detection counts a changed output as drift.
 
 output "build_pool_ids" {
   description = "Build pool IDs by pool name, for the doctl scale-up/scale-down fallback if autoscaling to zero doesn't work."

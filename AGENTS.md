@@ -11,8 +11,13 @@ cost model and roadmap. The AWS version of the same idea is
 
 ```text
 ├── terraform/
-│   ├── cluster/                # DOKS cluster, fixed system pool, build pools (map, each 0–N, tainted); HCP workspace doks-runners-cluster
-│   └── arc/                    # ARC controller, org-scoped scale set per pool (dind), GitHub App secret; HCP workspace doks-runners-arc
+│   ├── cluster/                # DOKS cluster, fixed system pool, build pools (map, each 0–N, tainted)
+│   └── arc/                    # ARC controller, org-scoped scale set per pool (dind), GitHub App secret
+├── digger.yml                  # OpenTaco: one project per root (cluster, then arc) and their plan and apply steps
+├── policy/                     # Deletion guard (Conftest), its tests, and allowed_deletes.json
+├── scripts/plan-guard.sh       # Run by OpenTaco around each plan and apply: deletion guard, state backup
+├── MIGRATION.md                # How state moved from HCP Terraform to R2
+├── .envrc.example              # Environment for local plans
 ├── .pre-commit-config.yaml     # gitleaks, markdownlint-cli2 (Docker), hygiene hooks, zizmor, terraform fmt/validate/trivy
 ├── .markdownlint.yaml          # MD013 (line length) disabled
 ├── AGENTS.md / CLAUDE.md       # Agent guidance; CLAUDE.md only imports AGENTS.md
@@ -21,11 +26,29 @@ cost model and roadmap. The AWS version of the same idea is
     ├── CODEOWNERS              # * @chorrell
     ├── dependabot.yml          # `tooling` group (Actions + pre-commit) plus a separate terraform entry for /terraform/*
     ├── zizmor.yml              # chorrell/* may be tag-pinned; everything else hash-pinned
-    └── workflows/              # Stubs calling chorrell/workflows (markdownlint, pre-commit, zizmor, automerge)
+    └── workflows/              # Stubs calling chorrell/workflows (opentaco, opentaco-drift, terraform, markdownlint, pre-commit, zizmor, automerge)
 ```
 
 ## Rules
 
+- **Merging applies.** OpenTaco plans each root a PR changes, in a comment, and
+  applies those roots when it merges, with no separate confirmation. Read both
+  plans first: a bad value can leave a $1/hour build node running. Don't apply
+  from a laptop, except to repair state. A PR that changes nothing under
+  `terraform/` gets no plan.
+- **Plan comments and workflow logs are public.** Don't print anything from
+  state, and don't put `import` blocks in a PR: an import plan shows the
+  cluster's endpoint and IP address. Import from a laptop, as in
+  [MIGRATION.md](MIGRATION.md).
+- **Deletes fail the plan** (`policy/deletes.rego`), replaces included. Allow one
+  on purpose by adding its address to `policy/data/allowed_deletes.json` in the
+  same PR, and take it out in a follow-up.
+- **Terraform ignores the cluster's version.** Auto-upgrade installs patches in
+  the Sunday window. To move to a new minor version, bump
+  `kubernetes_version_prefix` and remove `ignore_changes` in one PR, then put
+  `ignore_changes` back in the next.
+- **Pull requests from forks can't plan:** they get no secrets, so `OpenTaco`
+  fails. Push an outside contribution to a branch here instead.
 - **Keep the always-on cost low.** The only things running between jobs are
   the free control plane and one small system node. No HA control plane
   (`ha = false` must stay explicit: from Kubernetes 1.36 the API enables it
@@ -62,7 +85,7 @@ cost model and roadmap. The AWS version of the same idea is
   workflows, so every repository in the organization can use them. Don't set
   `runners_enabled` unless that policy is in place.
 - **The tokens' scopes are listed in the README's Deploying section**, one
-  table per workspace. If a change needs a new DigitalOcean API scope, update
+  table per root. If a change needs a new DigitalOcean API scope, update
   that table in the same PR. The `terraform/arc` token stays read-only.
 - **Runner scale sets keep `minRunners = 0`** and each pool's `max_runners`
   at or below its `max_nodes`. An idle runner holds a build node up. Runner
@@ -72,19 +95,23 @@ cost model and roadmap. The AWS version of the same idea is
 - **The GitHub App private key only goes through `data_wo`.** Never pass it in
   `helm_release` values or `set`, which are stored in state. Bump
   `github_app_secret_revision` when the key changes.
-- **Upgrading ARC isn't a plain chart bump.** Helm can't upgrade ARC's CRDs, so
+- **Upgrading ARC isn't a plain chart bump.** Each removal below is a delete the
+  policy has to allow. Helm can't upgrade ARC's CRDs, so
   a new `arc_chart_version` means removing the scale sets, then the
   controller, then the `actions.github.com` CRDs if they changed, and
   reinstalling. Keep both charts on the same version. Dependabot doesn't track
   the chart version.
 - Don't use `kubernetes_manifest` for ARC's custom resources: it fails at plan
   time while the CRDs don't exist yet.
-- **No secrets in the repo.** ARC uses a GitHub App. `DIGITALOCEAN_TOKEN` is a
-  sensitive variable on the HCP Terraform workspace (workspaces are defined in
-  [hcp-terraform-horrell](https://github.com/chorrell/hcp-terraform-horrell)).
+- **No secrets in the repo.** ARC uses a GitHub App. Its key, the DigitalOcean
+  tokens and the R2 state token are Actions secrets, each repeated as a
+  Dependabot secret; `opentaco.yml` lists them. The stubs pass the key through
+  `toJSON` because the shared workflow takes single-line values only.
+- **The state bucket is this repository's alone.** Both states hold the
+  cluster's kubeconfig, so don't share the bucket or its token.
   Variable files with values (`*.auto.tfvars`) are gitignored. Don't create
   DigitalOcean resources outside Terraform.
-- Commit `.terraform.lock.hcl` locked for both `linux_amd64` (HCP runs) and
+- Commit `.terraform.lock.hcl` locked for both `linux_amd64` (CI) and
   `darwin_arm64`: `terraform providers lock -platform=linux_amd64 -platform=darwin_arm64`.
 - Cost figures in the README are estimates with a date; replace them with
   measured numbers as builds run, and say which are which.
@@ -100,7 +127,8 @@ cost model and roadmap. The AWS version of the same idea is
   Terraform hooks need `terraform` and `trivy`, and CI skips them).
 - Dependabot opens one monthly `tooling` PR for Actions and pre-commit hooks,
   auto-merged when every update is minor or patch. Terraform updates arrive in
-  their own PR and are never auto-merged.
+  their own PR, auto-merged only when they're minor or patch and no root's plan
+  has a change.
 - Commits and PR titles use conventional commits (`feat: ...`, `ci: ...`,
   `chore(deps): ...`). Branch from `main` with a `feature/` prefix. PRs are
   squash-merged, so keep PR bodies short and focused on intent.

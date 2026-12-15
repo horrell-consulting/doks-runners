@@ -1,2 +1,5 @@
-# The API token comes from DIGITALOCEAN_TOKEN, a sensitive variable set by hand on the HCP Terraform workspace.
-provider "digitalocean" {}
+# OpenTaco runs both roots in one job with one environment, so each root has its own token variable rather than
+# sharing DIGITALOCEAN_TOKEN.
+provider "digitalocean" {
+  token = var.cluster_digitalocean_token
+}
