@@ -11,8 +11,8 @@ pr_locks: false
 disable_digger_apply_comment: true
 disable_digger_apply_status_check: true
 
-# Both projects run in one job, in this order, so a PR that changes both roots applies the cluster first. A project runs
-# only when a file in its directory changes. Credentials come from opentaco.yml's SECRET_ENV, which every step sees.
+# Both projects run in one job. depends_on makes a PR that changes both roots plan and apply the cluster first; without
+# it OpenTaco runs them in alphabetical order. A project runs only when a file in its directory changes. Credentials come from opentaco.yml's SECRET_ENV, which every step sees.
 projects:
   - name: cluster
     dir: terraform/cluster
@@ -20,6 +20,7 @@ projects:
   - name: arc
     dir: terraform/arc
     workflow: terraform
+    depends_on: [cluster]
 
 workflows:
   terraform:
