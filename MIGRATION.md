@@ -1,5 +1,8 @@
 # Moving off HCP Terraform
 
+Done on 2026-12-15: both roots were imported into R2, the PR merged and applied no changes, and the first drift run found
+no drift. Still to do: step 7.
+
 This repository's plans and applies ran on HCP Terraform until December 2026, when they moved to GitHub Actions with
 [OpenTaco](https://opentaco.dev) in backendless mode, and the state moved to a Cloudflare R2 bucket.
 [AGENTS.md](AGENTS.md) describes the result; this file records how to get there.
