@@ -39,6 +39,9 @@ Add these as both Actions and Dependabot secrets, piping each value from the pas
 
 Then copy `.envrc.example` to `.envrc`, fill it in the same way, and load it for the steps below.
 
+If this checkout has been used with HCP Terraform, delete the `.terraform` directory in both roots first. It remembers the
+HCP backend, so `terraform init` fails, and the workspace name, which would put the state at a different path in R2.
+
 ## 3. Check the CI plan
 
 Re-run the pull request's `opentaco` run. Its state is still empty, so it plans to create everything: 3 to add for
