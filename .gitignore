@@ -22,6 +22,9 @@ Thumbs.db
 .terraform/
 *.tfstate
 *.tfstate.*
+*.tfplan
+# One-off import blocks; they name the live cluster (MIGRATION.md)
+imports-migration.tf
 crash.log
 crash.*.log
 override.tf

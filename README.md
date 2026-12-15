@@ -43,7 +43,7 @@ quarter as much.
 | Repositories | Every repository in `horrell-consulting`: the scale sets register once for the organization, in its Default runner group | One scale set per pool instead of one per repository and pool. On GitHub Free the Default group is the only one, and it can't be limited to selected repositories or workflows |
 | arm64 | Stays on GitHub's hosted arm64 runners | DOKS offers no ARM node sizes (checked November 2026); GitHub's are free for public repos |
 | Caching | The **GitHub Actions cache**, as on hosted runners | GitHub serves it to self-hosted runners too, so there's no cache storage to run ([docker-node-minimal#351](https://github.com/chorrell/docker-node-minimal/issues/351)) |
-| Infrastructure | Terraform with state in HCP Terraform: `terraform/cluster` for the cluster, `terraform/arc` for the ARC Helm releases | Two roots, because the Helm and Kubernetes providers shouldn't be configured from a cluster created in the same root |
+| Infrastructure | Terraform, planned and applied by [OpenTaco](https://opentaco.dev) in GitHub Actions with state in Cloudflare R2: `terraform/cluster` for the cluster, `terraform/arc` for the ARC Helm releases | Two roots, because the Helm and Kubernetes providers shouldn't be configured from a cluster created in the same root |
 
 CPU-Optimized sizes of 16 vCPU and up (`c-16`, `c-32`, `c-48`) are only
 offered in `blr1` and `sfo2`, which is why the cluster is in `sfo2`. Pools and
@@ -111,8 +111,8 @@ before real jobs run here and each pool's `max_nodes` defaults to 1.
   inherits. The GitHub provider can't manage it, so it isn't in
   github-settings. Because the repositories are public, the Default group also
   has **Allow public repositories** turned on.
-- ARC authenticates with a GitHub App. The DigitalOcean API token is a
-  sensitive variable on the HCP Terraform workspace, not in the repo.
+- ARC authenticates with a GitHub App. The DigitalOcean API
+  tokens and the App's key are GitHub Actions secrets, not in the repo.
 - The build pools are tainted, so only pods that tolerate it (the runners)
   are scheduled there.
 - Runner pods use ARC's `dind` mode, a **privileged** Docker daemon sidecar,
@@ -126,27 +126,38 @@ before real jobs run here and each pool's `max_nodes` defaults to 1.
   no repository Administration permission, which registering runners per
   repository would. Its private key is written to the cluster through a
   write-only argument, so it isn't in Terraform state; the cluster's kube
-  token is in both workspaces' state.
+  token is in both roots' state, which is why they have an R2 bucket and token
+  of their own.
+- Plan comments and workflow logs are public. Terraform hides the tokens and
+  the kubeconfig, but the cluster's ID does appear.
 
 ## Deploying
 
-Each root has its own workspace in the `horrell` HCP Terraform organization,
-defined in
-[hcp-terraform-horrell](https://github.com/chorrell/hcp-terraform-horrell).
-Applies are confirmed by hand in both.
+```text
+pull request ──► OpenTaco plan + deletion policy ──► review ──► merge ──► state backup ──► apply
+```
 
-| Root | Workspace | Creates |
-| --- | --- | --- |
-| `terraform/cluster` | `doks-runners-cluster` | The cluster, system pool and build pools |
-| `terraform/arc` | `doks-runners-arc` | The ARC controller, a runner scale set per pool for the organization, and the GitHub App secret |
+A pull request gets a plan comment for each root it changes, and **merging it
+applies them**, with no separate confirmation. A plan that would delete or
+replace anything fails unless the pull request allows it
+(`policy/data/allowed_deletes.json`). A nightly run opens an issue if the
+cluster or ARC no longer matches the code.
 
-Apply `terraform/cluster` first; `terraform/arc` reads the cluster by name.
+| Root | Creates |
+| --- | --- |
+| `terraform/cluster` | The cluster, system pool and build pools |
+| `terraform/arc` | The ARC controller, a runner scale set per pool for the organization, and the GitHub App secret |
+
+`terraform/cluster` applies first; `terraform/arc` reads the cluster by name.
+
+State is in the R2 bucket `doks-runners-terraform-state`. Until December 2026
+all of this ran on HCP Terraform; [MIGRATION.md](MIGRATION.md) covers the move,
+and setting up the bucket and secrets.
 
 ### Cluster token
 
-`DIGITALOCEAN_TOKEN` on `doks-runners-cluster` is a sensitive environment
-variable. It holds a personal access token named
-`hcp-terraform-doks-runners-cluster`, created under **Account → API → Tokens**
+The `CLUSTER_DIGITALOCEAN_TOKEN` secret holds a personal access token for
+`terraform/cluster`, created under **Account → API → Tokens**
 with **Custom Scopes**:
 
 | Resource | Scopes | Why |
@@ -158,8 +169,8 @@ with **Custom Scopes**:
 
 ### ARC token
 
-`doks-runners-arc` only reads the cluster, so its `DIGITALOCEAN_TOKEN` is a
-separate, read-only token named `hcp-terraform-doks-runners-arc`:
+`terraform/arc` only reads the cluster, so `ARC_DIGITALOCEAN_TOKEN` is a
+separate, read-only token:
 
 | Resource | Scopes | Why |
 | --- | --- | --- |
@@ -167,7 +178,7 @@ separate, read-only token named `hcp-terraform-doks-runners-arc`:
 | regions, sizes, actions | `read` | Required by every kubernetes scope |
 
 A token's scopes can't be changed after it's created, so adding one means
-generating a new token and replacing the variable's value. Rotate both tokens
+generating a new token and replacing the secret's value. Rotate both tokens
 before they expire; an expired token makes every run fail.
 
 ### GitHub App
@@ -181,22 +192,23 @@ organization. The controller installs without it; it's needed once
    repository permissions beyond **Metadata: read-only**. Install it on the
    organization.
 2. Generate a private key.
-3. On `doks-runners-arc`, set:
-   - `github_app_id` and `github_app_installation_id`: plain Terraform
-     variables (not secret), managed in hcp-terraform-horrell's
-     `workspace_variables.tf`.
-   - `github_app_private_key`: a **sensitive** Terraform variable holding the
-     full PEM.
+3. Set the defaults of `github_app_id` and `github_app_installation_id` in
+   `terraform/arc` (not secret), and put the full PEM in the
+   `ARC_APP_PRIVATE_KEY` secret.
 
-To rotate the key, set the new value and bump `github_app_secret_revision`;
-write-only values aren't compared, so changing the key alone does nothing.
+Every secret is set twice, for Actions and for Dependabot, because Dependabot
+pull requests can only read Dependabot secrets.
+
+To rotate the key, set the new value and bump `github_app_secret_revision` in a
+pull request; write-only values aren't compared, so changing the key alone does
+nothing.
 
 ### Turning the runners on
 
 1. Check the organization's fork-PR approval policy is still **Require
    approval for all external contributors** (Settings → Actions → General);
    see [Security](#security).
-2. Set `runners_enabled = true` in `terraform/arc` and apply. It creates the
+2. Set `runners_enabled = true` in `terraform/arc` and merge. It creates the
    GitHub App secret and one scale set per pool.
 
 Any repository in the organization can then use `runs-on: doks-amd64` or

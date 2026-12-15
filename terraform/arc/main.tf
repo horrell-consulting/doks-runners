@@ -1,4 +1,8 @@
 locals {
+  # CI passes the key JSON-encoded, because the shared OpenTaco workflow only takes single-line values. A plain PEM
+  # works too.
+  github_app_private_key = try(jsondecode(var.github_app_private_key), var.github_app_private_key)
+
   charts = "oci://ghcr.io/actions/actions-runner-controller-charts"
 
   # Must match terraform/cluster (its build_pool_scheduling output): runner pods select a pool by this label, whose
@@ -45,16 +49,9 @@ resource "kubernetes_secret_v1" "github_app" {
   data_wo = {
     github_app_id              = var.github_app_id
     github_app_installation_id = var.github_app_installation_id
-    github_app_private_key     = var.github_app_private_key
+    github_app_private_key     = local.github_app_private_key
   }
   data_wo_revision = var.github_app_secret_revision
-
-  lifecycle {
-    precondition {
-      condition     = var.github_app_id != null && var.github_app_installation_id != null
-      error_message = "Set github_app_id, github_app_installation_id and github_app_private_key before setting runners_enabled."
-    }
-  }
 }
 
 # The controller and the listener pods it creates have no toleration, so they run on the system node.

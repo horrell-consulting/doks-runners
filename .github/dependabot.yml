@@ -29,8 +29,9 @@ updates:
     cooldown:
       default-days: 7
 
-  # Terraform providers and modules, kept out of the auto-merged `tooling`
-  # group: a DigitalOcean provider bump can change the cluster.
+  # Terraform providers, in their own group: a provider bump can change the
+  # cluster. OpenTaco fails a Dependabot PR whose plan has any change, so only
+  # updates with empty plans auto-merge.
   - package-ecosystem: "terraform"
     directories:
       - "/terraform/*"

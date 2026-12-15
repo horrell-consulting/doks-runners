@@ -1,3 +1,11 @@
+variable "cluster_digitalocean_token" {
+  description = "DigitalOcean API token for this root. Manages the cluster and its node pools. Scopes are in the README."
+  type        = string
+  sensitive   = true
+  # Kept out of state and plan files.
+  ephemeral = true
+}
+
 variable "region" {
   description = "DigitalOcean region. CPU-Optimized sizes (c-16, c-32, c-48) are only offered in blr1 and sfo2."
   type        = string
@@ -5,7 +13,7 @@ variable "region" {
 }
 
 variable "kubernetes_version_prefix" {
-  description = "Kubernetes minor version to track, e.g. \"1.37.\". Patch releases are applied by auto-upgrade."
+  description = "Kubernetes minor version a new cluster starts on, e.g. \"1.37.\". Auto-upgrade applies patches; see AGENTS.md to move to a new minor."
   type        = string
   default     = "1.37."
 }

@@ -1,0 +1,17 @@
+# Copy to .envrc (gitignored) and load with direnv to run `terraform plan` locally against the same state as CI.
+# Plans only: merges apply. See MIGRATION.md for the one-off import apply.
+
+# R2 state (each root's backend.tf). The account ID isn't a secret; it's on the Cloudflare dashboard's R2 overview page.
+export CLOUDFLARE_ACCOUNT_ID=""
+export AWS_ENDPOINT_URL_S3="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+# The R2 token for doks-runners-terraform-state. Read this and the values below from your password manager rather than
+# pasting them here, for example with 1Password's `op read 'op://<vault>/<item>/<field>'`.
+export AWS_ACCESS_KEY_ID=""
+export AWS_SECRET_ACCESS_KEY=""
+
+# DigitalOcean tokens, one per root (scopes are in the README).
+export TF_VAR_cluster_digitalocean_token=""
+export TF_VAR_arc_digitalocean_token=""
+
+# PEM private key of the GitHub App the runners register with. terraform/arc won't plan without it.
+export TF_VAR_github_app_private_key=""

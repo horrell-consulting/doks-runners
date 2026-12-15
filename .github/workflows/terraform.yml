@@ -1,0 +1,53 @@
+---
+name: terraform
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "terraform/**"
+      - "policy/**"
+      - ".github/workflows/terraform.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # fmt, init, validate and tflint from the shared workflow
+  terraform:
+    strategy:
+      fail-fast: false
+      matrix:
+        root: [cluster, arc]
+    uses: chorrell/workflows/.github/workflows/terraform-validate.yml@v1
+    with:
+      working-directory: terraform/${{ matrix.root }}
+      lockfile-readonly: true
+
+  # The deletion guard's tests (policy/). OpenTaco runs the policy itself on every plan (scripts/plan-guard.sh).
+  policy:
+    name: Deletion Policy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Conftest
+        env:
+          CONFTEST_VERSION: 0.71.1
+          CONFTEST_SHA256: c3f6b2a753bd56e377a1e51a95ae3e057f926f2e9139f7d5b5dfbbaf810f7985
+        run: |
+          archive="conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
+          curl -fsSL --retry 3 -o "${RUNNER_TEMP}/${archive}" \
+            "https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}/${archive}"
+          echo "${CONFTEST_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}" conftest
+
+      - name: Test the policy
+        run: '"${RUNNER_TEMP}/conftest" verify --policy policy --data policy/data --no-color'

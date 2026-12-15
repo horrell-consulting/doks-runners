@@ -1,0 +1,60 @@
+# Plan on PR, apply on merge, with OpenTaco (formerly Digger) in backendless mode: no orchestrator or OpenTaco App,
+# just the shared workflow in chorrell/workflows. The projects and their steps are in digger.yml. State is in R2
+# (each root's backend.tf).
+#
+# Secrets (repository secrets, and the same six as Dependabot secrets so Dependabot PRs can plan):
+#   R2_STATE_ACCESS_KEY_ID / R2_STATE_SECRET_ACCESS_KEY   R2 API token, Object Read & Write on this repository's own
+#                                                         bucket only, doks-runners-terraform-state
+#   R2_STATE_ENDPOINT                                     https://<account id>.r2.cloudflarestorage.com
+#   CLUSTER_DIGITALOCEAN_TOKEN                            manages the cluster (terraform/cluster)
+#   ARC_DIGITALOCEAN_TOKEN                                reads the cluster (terraform/arc)
+#   ARC_APP_PRIVATE_KEY                                   PEM key of the GitHub App the runners register with
+name: opentaco
+
+# Backendless OpenTaco ignores push events: it applies when a PR to main closes as merged (on_commit_to_default).
+on:
+  pull_request:
+    branches: ["main"]
+    types: [opened, synchronize, reopened, closed]
+
+permissions: {}
+
+# Plans run one at a time per PR. Applies (merged PRs) share one group, so two applies never overlap. Never cancel a
+# running job: a cancelled apply can leave a stale state lock.
+concurrency:
+  group: ${{ github.event.action == 'closed' && 'opentaco-apply' || format('opentaco-pr-{0}', github.event.pull_request.number) }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    permissions:
+      contents: read
+      issues: write  # plan and apply comments
+      pull-requests: write  # plan and apply comments
+      statuses: write  # digger/plan and digger/apply statuses
+    uses: chorrell/workflows/.github/workflows/opentaco.yml@v1
+    secrets:
+      R2_STATE_ACCESS_KEY_ID: ${{ secrets.R2_STATE_ACCESS_KEY_ID }}
+      R2_STATE_SECRET_ACCESS_KEY: ${{ secrets.R2_STATE_SECRET_ACCESS_KEY }}
+      R2_STATE_ENDPOINT: ${{ secrets.R2_STATE_ENDPOINT }}
+      # toJSON puts the multi-line key on one line; terraform/arc decodes it.
+      SECRET_ENV: |
+        TF_VAR_cluster_digitalocean_token=${{ secrets.CLUSTER_DIGITALOCEAN_TOKEN }}
+        TF_VAR_arc_digitalocean_token=${{ secrets.ARC_DIGITALOCEAN_TOKEN }}
+        TF_VAR_github_app_private_key=${{ toJSON(secrets.ARC_APP_PRIVATE_KEY) }}
+
+  # The required check. The called job reports as "run / OpenTaco", so this gate keeps the ruleset's name.
+  gate:
+    name: OpenTaco
+    needs: run
+    if: ${{ always() }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Check the OpenTaco result
+        env:
+          RESULT: ${{ needs.run.result }}
+        run: |
+          echo "OpenTaco: ${RESULT}"
+          test "${RESULT}" = success
