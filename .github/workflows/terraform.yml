@@ -28,7 +28,7 @@ jobs:
       working-directory: terraform/${{ matrix.root }}
       lockfile-readonly: true
 
-  # The deletion guard's tests (policy/). OpenTaco runs the policy itself on every plan (scripts/plan-guard.sh).
+  # The deletion guard's tests (policy/). OpenTaco runs the policy itself on every plan (digger.yml).
   policy:
     name: Deletion Policy
     runs-on: ubuntu-latest

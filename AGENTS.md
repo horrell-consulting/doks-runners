@@ -15,7 +15,6 @@ cost model and roadmap. The AWS version of the same idea is
 │   └── arc/                    # ARC controller, org-scoped scale set per pool (dind), GitHub App secret
 ├── digger.yml                  # OpenTaco: one project per root (cluster, then arc) and their plan and apply steps
 ├── policy/                     # Deletion guard (Conftest), its tests, and allowed_deletes.json
-├── scripts/plan-guard.sh       # Run by OpenTaco around each plan and apply: deletion guard, state backup
 ├── MIGRATION.md                # How state moved from HCP Terraform to R2
 ├── .envrc.example              # Environment for local plans
 ├── .pre-commit-config.yaml     # gitleaks, markdownlint-cli2 (Docker), hygiene hooks, zizmor, terraform fmt/validate/trivy
@@ -34,8 +33,9 @@ cost model and roadmap. The AWS version of the same idea is
 - **Merging applies.** OpenTaco plans each root a PR changes, in a comment, and
   applies those roots when it merges, with no separate confirmation. Read both
   plans first: a bad value can leave a $1/hour build node running. Don't apply
-  from a laptop, except to repair state. A PR that changes nothing under
-  `terraform/` gets no plan.
+  from a laptop, except to repair state. A change to `digger.yml` or `policy/`
+  plans and applies both roots; a PR that changes neither those nor `terraform/`
+  gets no plan.
 - **Plan comments and workflow logs are public.** Don't print anything from
   state, and don't put `import` blocks in a PR: an import plan shows the
   cluster's endpoint and IP address. Import from a laptop, as in
