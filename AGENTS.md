@@ -30,12 +30,12 @@ cost model and roadmap. The AWS version of the same idea is
 
 ## Rules
 
-- **Merging applies.** OpenTaco plans each root a PR changes (both, for a change
-  to `digger.yml` or `policy/`), in a comment, and
+- **Merging applies.** OpenTaco plans each root a PR changes, in a comment, and
   applies those roots when it merges, with no separate confirmation. Read both
   plans first: a bad value can leave a $1/hour build node running. Don't apply
-  from a laptop, except to repair state. A PR that changes nothing under
-  `terraform/` gets no plan.
+  from a laptop, except to repair state. A change to `digger.yml` or `policy/`
+  plans and applies both roots; a PR that changes neither those nor `terraform/`
+  gets no plan.
 - **Plan comments and workflow logs are public.** Don't print anything from
   state, and don't put `import` blocks in a PR: an import plan shows the
   cluster's endpoint and IP address. Import from a laptop, as in
