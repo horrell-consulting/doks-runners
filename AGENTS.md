@@ -55,6 +55,10 @@ cost model and roadmap. The AWS version of the same idea is
   when omitted, it costs $40/month, and it can't be turned off), no load
   balancers, no always-on build nodes. If a change adds a cost that runs while
   idle, call it out in the PR.
+- **`paused` in `terraform/cluster` scales all pools to 0 nodes.** Do not change
+  `terraform/arc` while it is `true`: Helm waits for pods that cannot start, and
+  the apply fails. Do not create a new cluster while it is `true`. See "Pause
+  and resume" in the README.
 - **Every build pool must scale to zero.** A node left running costs its
   full price: $168/month for `c-8`, $672/month for `c-32`. Don't set
   `node_count` on build pools (it fights the autoscaler) and keep `max_nodes`

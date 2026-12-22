@@ -24,6 +24,15 @@ variable "system_node_size" {
   default     = "s-2vcpu-4gb"
 }
 
+variable "paused" {
+  description = <<-EOT
+    Scale all node pools to 0 nodes, to remove the idle cost. The cluster and the ARC configuration stay, but no runner
+    can start. Set it to false to start the system node again. See "Pause and resume" in the README.
+  EOT
+  type        = bool
+  default     = true
+}
+
 variable "build_pools" {
   description = <<-EOT
     Autoscaling build pools, keyed by pool name. Each scales between 0 and max_nodes and gets its own runs-on label in
