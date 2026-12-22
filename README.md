@@ -229,17 +229,50 @@ plane, the ARC configuration and the Terraform state stay.
 While the cluster is paused, the ARC controller and the cluster add-ons do not
 operate. Jobs for the `doks-amd64` labels stay in the queue.
 
+Terraform alone cannot pause the cluster. DigitalOcean refuses a maximum of 0
+while the system pool has a node, and the Terraform provider does not send a
+node count of 0. Thus, you must use `doctl` to scale the system pool to 0 before
+you merge.
+
 To pause the cluster:
 
 1. Make sure that no job runs on the runners.
 2. Set the default of `paused` to `true` in `terraform/cluster/variables.tf`.
 3. Open a pull request. Make sure that the plan shows only updates.
-4. Merge the pull request.
-5. Run `doctl kubernetes cluster node-pool list doks-runners`. Make sure that
-   each pool has 0 nodes.
+4. Set the node count of the system pool to 0:
 
-To resume the cluster, set `paused` to `false` and merge the pull request. Then
-make sure that the pods in the `arc-systems` namespace are ready.
+   ```sh
+   doctl kubernetes cluster node-pool update doks-runners system \
+     --count 0 --auto-scale --min-nodes 0 --max-nodes 1 \
+     --tag terraform:default-node-pool --label doks-runners/pool=system
+   ```
+
+5. Immediately set the maximum to 0. If you wait, the autoscaler can add a node
+   again:
+
+   ```sh
+   doctl kubernetes cluster node-pool update doks-runners system \
+     --auto-scale --min-nodes 0 --max-nodes 0 \
+     --tag terraform:default-node-pool --label doks-runners/pool=system
+   ```
+
+6. Merge the pull request. Make sure that the apply passes.
+7. After 30 minutes, run `doctl compute droplet list`. Make sure that no droplet
+   has a name that starts with `system-`.
+
+The two commands include the tag and the label to keep them on the pool. The
+provider uses the tag to find the default pool.
+
+The system node can stay in the `deleting` state for up to 30 minutes. The
+disruption budget of `konnectivity-agent` prevents the eviction of its last pod,
+because the replacement pod has no node. DigitalOcean deletes the node when the
+[drain timeout](https://docs.digitalocean.com/products/kubernetes/how-to/upgrade-cluster/)
+ends.
+
+To resume the cluster, set `paused` to `false` and merge the pull request. This
+does not use `doctl`. Then make sure that the pods in the `arc-systems`
+namespace are ready. As of 22 December 2026, nobody has resumed the live
+cluster.
 
 DigitalOcean [permits 0 nodes in all pools](https://docs.digitalocean.com/products/kubernetes/how-to/autoscale/#scaling-to-zero)
 only when the minimum and the maximum of each pool are 0.
