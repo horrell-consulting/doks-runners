@@ -55,7 +55,10 @@ cost model and roadmap. The AWS version of the same idea is
   when omitted, it costs $40/month, and it can't be turned off), no load
   balancers, no always-on build nodes. If a change adds a cost that runs while
   idle, call it out in the PR.
-- **`paused` in `terraform/cluster` scales all pools to 0 nodes.** Do not change
+- **`paused` in `terraform/cluster` scales all pools to 0 nodes.** Before you
+  merge a change to `true`, scale the system pool to 0 with `doctl`, or the apply
+  fails with a 422 error. This is an exception to the rule that only Terraform
+  changes the cluster. Do not change
   `terraform/arc` while it is `true`: Helm waits for pods that cannot start, and
   the apply fails. Do not create a new cluster while it is `true`. See "Pause
   and resume" in the README.
