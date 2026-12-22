@@ -41,10 +41,16 @@ resource "digitalocean_kubernetes_cluster" "this" {
 
   # The default pool: one fixed node, always on, for the ARC controller and cluster add-ons. DigitalOcean
   # recommends keeping one fixed pool when another pool scales to zero.
+  #
+  # When `paused` is true, this pool has 0 nodes. DigitalOcean permits 0 nodes in all pools only if each pool autoscales
+  # with a minimum and a maximum of 0. node_count must be 0, not null: with null, the provider sends the old count of 1.
   node_pool {
     name       = "system"
     size       = var.system_node_size
-    node_count = 1
+    node_count = var.paused ? 0 : 1
+    auto_scale = var.paused
+    min_nodes  = 0
+    max_nodes  = 0
     labels     = { "doks-runners/pool" = "system" }
   }
 
@@ -65,9 +71,10 @@ resource "digitalocean_kubernetes_node_pool" "build" {
   labels     = { (local.pool_label_key) = each.key }
 
   # Scale to zero between jobs. node_count is left unset so Terraform doesn't fight the autoscaler.
+  # When `paused` is true, the maximum is also 0, and the autoscaler cannot add a node.
   auto_scale = true
   min_nodes  = 0
-  max_nodes  = each.value.max_nodes
+  max_nodes  = var.paused ? 0 : each.value.max_nodes
 
   # Keeps every pod off build nodes unless it tolerates this taint; only runner pods will. Without it, an add-on
   # or the ARC controller could land on a build node and keep it from scaling down, leaving it running at full price.

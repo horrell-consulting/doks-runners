@@ -23,6 +23,10 @@ with `setup-*` actions or run in containers, and Docker is available.
 > scale sets (`doks-amd64` and `doks-amd64-large`) are registered for the
 > `horrell-consulting` organization, with their listeners on the system node.
 > No job has run on them yet. See [Roadmap](#roadmap).
+>
+> `paused` is `true` in `terraform/cluster`, which scales all node pools to 0
+> nodes. Resume the cluster before you use the runners. See
+> [Pause and resume](#pause-and-resume).
 
 ## Why DigitalOcean
 
@@ -94,6 +98,7 @@ and `doctl compute size list`. Nothing has been measured yet.
 | Caching (Actions cache, under the free 10 GB per repository) | $0 |
 | NAT gateway | $0 (nodes have public IPs) |
 | **Total, always available** | **$24 plus usage** |
+| **Total, paused** | **$0** |
 
 There are no spot instances on DigitalOcean, so build nodes are full price,
 but only while a job runs. A node left running by mistake costs $168/month
@@ -214,6 +219,30 @@ nothing.
 Any repository in the organization can then use `runs-on: doks-amd64` or
 `runs-on: doks-amd64-large` in workflows that run on push or
 `workflow_dispatch`. There's nothing to set per repository.
+
+### Pause and resume
+
+The `paused` variable in `terraform/cluster` controls the idle cost. When it is
+`true`, all node pools have 0 nodes, and the cluster costs $0. The control
+plane, the ARC configuration and the Terraform state stay.
+
+While the cluster is paused, the ARC controller and the cluster add-ons do not
+operate. Jobs for the `doks-amd64` labels stay in the queue.
+
+To pause the cluster:
+
+1. Make sure that no job runs on the runners.
+2. Set the default of `paused` to `true` in `terraform/cluster/variables.tf`.
+3. Open a pull request. Make sure that the plan shows only updates.
+4. Merge the pull request.
+5. Run `doctl kubernetes cluster node-pool list doks-runners`. Make sure that
+   each pool has 0 nodes.
+
+To resume the cluster, set `paused` to `false` and merge the pull request. Then
+make sure that the pods in the `arc-systems` namespace are ready.
+
+DigitalOcean [permits 0 nodes in all pools](https://docs.digitalocean.com/products/kubernetes/how-to/autoscale/#scaling-to-zero)
+only when the minimum and the maximum of each pool are 0.
 
 ### Kubeconfig
 
