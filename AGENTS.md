@@ -13,6 +13,7 @@ cost model and roadmap. The AWS version of the same idea is
 ├── terraform/
 │   ├── cluster/                # DOKS cluster, fixed system pool, build pools (map, each 0–N, tainted)
 │   └── arc/                    # ARC controller, org-scoped scale set per pool (dind), GitHub App secret
+├── .terraform-version          # Terraform version for CI and for local version managers
 ├── digger.yml                  # OpenTaco: one project per root (cluster, then arc) and their plan and apply steps
 ├── policy/                     # Deletion guard (Conftest), its tests, and allowed_deletes.json
 ├── MIGRATION.md                # How state moved from HCP Terraform to R2
@@ -33,9 +34,13 @@ cost model and roadmap. The AWS version of the same idea is
 - **Merging applies.** OpenTaco plans each root a PR changes, in a comment, and
   applies those roots when it merges, with no separate confirmation. Read both
   plans first: a bad value can leave a $1/hour build node running. Don't apply
-  from a laptop, except to repair state. A change to `digger.yml` or `policy/`
-  plans and applies both roots; a PR that changes neither those nor `terraform/`
-  gets no plan.
+  from a laptop, except to repair state. A change to `digger.yml`, `policy/`
+  or `.terraform-version` plans and applies both roots; a PR that changes neither
+  those nor `terraform/` gets no plan.
+- **The Terraform version** is an exact version in `.terraform-version`. The
+  Terraform workflows read this file, and mise can read it on a laptop.
+  Dependabot does not update it. To upgrade, change the file in a PR and read
+  both plans.
 - **Plan comments and workflow logs are public.** Don't print anything from
   state, and don't put `import` blocks in a PR: an import plan shows the
   cluster's endpoint and IP address. Import from a laptop, as in

@@ -7,6 +7,7 @@ on:
     paths:
       - "terraform/**"
       - "policy/**"
+      - ".terraform-version"
       - ".github/workflows/terraform.yml"
 
 concurrency:
@@ -26,6 +27,7 @@ jobs:
     uses: chorrell/workflows/.github/workflows/terraform-validate.yml@v1
     with:
       working-directory: terraform/${{ matrix.root }}
+      terraform-version-file: .terraform-version
       lockfile-readonly: true
 
   # The deletion guard's tests (policy/). OpenTaco runs the policy itself on every plan (digger.yml).
