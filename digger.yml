@@ -18,11 +18,11 @@ projects:
   - name: cluster
     dir: terraform/cluster
     workflow: terraform
-    include_patterns: ["digger.yml", "policy/**"]
+    include_patterns: ["digger.yml", "policy/**", ".terraform-version"]
   - name: arc
     dir: terraform/arc
     workflow: terraform
-    include_patterns: ["digger.yml", "policy/**"]
+    include_patterns: ["digger.yml", "policy/**", ".terraform-version"]
     depends_on: [cluster]
 
 workflows:

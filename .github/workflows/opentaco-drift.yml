@@ -30,6 +30,10 @@ jobs:
       contents: read
       issues: write  # open the drift issue
     uses: chorrell/workflows/.github/workflows/opentaco-drift.yml@v1
+    with:
+      # Holds the version, because a merge applies with no confirmation. To upgrade, change the file in a PR and read
+      # the plan.
+      terraform-version-file: .terraform-version
     secrets:
       R2_STATE_ACCESS_KEY_ID: ${{ secrets.R2_STATE_ACCESS_KEY_ID }}
       R2_STATE_SECRET_ACCESS_KEY: ${{ secrets.R2_STATE_SECRET_ACCESS_KEY }}
