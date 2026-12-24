@@ -7,27 +7,10 @@ with `c-8` and `c-32` build pools (`runs-on: doks-amd64` and
 cost model and roadmap. The AWS version of the same idea is
 [eks-spot-runners](https://github.com/chorrell/eks-spot-runners).
 
-## Structure
+## File Notes
 
-```text
-├── terraform/
-│   ├── cluster/                # DOKS cluster, fixed system pool, build pools (map, each 0–N, tainted)
-│   └── arc/                    # ARC controller, org-scoped scale set per pool (dind), GitHub App secret
-├── .terraform-version          # Terraform version for CI and for local version managers
-├── digger.yml                  # OpenTaco: one project per root (cluster, then arc) and their plan and apply steps
-├── policy/                     # Deletion guard (Conftest), its tests, and allowed_deletes.json
-├── MIGRATION.md                # How state moved from HCP Terraform to R2
-├── .envrc.example              # Environment for local plans
-├── .pre-commit-config.yaml     # gitleaks, markdownlint-cli2 (Docker), hygiene hooks, zizmor, terraform fmt/validate/trivy
-├── .markdownlint.yaml          # MD013 (line length) disabled
-├── AGENTS.md / CLAUDE.md       # Agent guidance; CLAUDE.md only imports AGENTS.md
-├── LICENSE                     # MPL-2.0
-└── .github/
-    ├── CODEOWNERS              # * @chorrell
-    ├── dependabot.yml          # `tooling` group (Actions + pre-commit) plus a separate terraform entry for /terraform/*
-    ├── zizmor.yml              # chorrell/* may be tag-pinned; everything else hash-pinned
-    └── workflows/              # Stubs calling chorrell/workflows (opentaco, opentaco-drift, terraform, markdownlint, pre-commit, zizmor, automerge)
-```
+- `digger.yml` runs `terraform/cluster` before `terraform/arc` when a PR changes
+  both roots. The `depends_on` setting controls this order.
 
 ## Rules
 
