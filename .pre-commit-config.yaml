@@ -5,7 +5,7 @@ repos:
       - id: gitleaks
 
   - repo: https://github.com/DavidAnson/markdownlint-cli2
-    rev: v0.24.2
+    rev: v0.25.0
     hooks:
       - id: markdownlint-cli2-docker
 
@@ -29,7 +29,7 @@ repos:
       - id: zizmor
 
   - repo: https://github.com/antonbabenko/pre-commit-terraform
-    rev: v1.109.6
+    rev: v1.110.0
     hooks:
       - id: terraform_fmt
         args:
