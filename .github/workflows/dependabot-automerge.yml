@@ -18,3 +18,5 @@ jobs:
     uses: chorrell/workflows/.github/workflows/dependabot-automerge.yml@v1
     with:
       dependency-group: tooling,terraform
+      # The default is the repository owner, but an organization cannot review a PR.
+      reviewer: chorrell
